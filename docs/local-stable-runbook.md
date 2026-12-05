@@ -8,7 +8,7 @@ The local release keeps durable memory-session foreign keys intact across SDK re
 
 The durable source is /home/sk/development/tools/claude-mem on local/stable. The installed marketplace and both plugin caches must match the deployment receipt in ~/.local/state/claude-mem-maintenance/deployment.json. Run `node scripts/audit-local-install.cjs` from the source checkout. The receipt records the source commit, worker hash, version, and installed paths; drift is a nonzero failure with an actionable message.
 
-The daily systemd timer now audits only. It does not fetch, rebase, push, install, restart, or call a model. Unattended upstream updates are disabled. Do not run the old `claude-mem-local-maintain --apply` flow. The earlier deployed-commit marker alone was insufficient evidence: upstream overwrote the installed files while it still named the old personal commit.
+The daily systemd timer now audits only. It does not fetch, rebase, push, install, restart, or call a model. Its user units are tracked in `ops/local-maintenance/systemd/` (HAR-1310). The service runs node from the published runtime `~/.local/share/node-runtime/current/bin` (dotfiles `node-runtime.sh`), never a versioned `~/.nvm` path. Installing them is owner-run: copy both files to `~/.config/systemd/user/`, then `systemctl --user daemon-reload`. Unattended upstream updates are disabled. Do not run the old `claude-mem-local-maintain --apply` flow. The earlier deployed-commit marker alone was insufficient evidence: upstream overwrote the installed files while it still named the old personal commit.
 
 Adopting upstream is an explicit maintenance task:
 
