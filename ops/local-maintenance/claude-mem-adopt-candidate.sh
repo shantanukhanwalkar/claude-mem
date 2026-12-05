@@ -16,7 +16,7 @@
 #                         session with queued work in the last 36h and record the boundary
 #                         (owner-decided alternative when the old worker cannot drain)
 set -uo pipefail
-export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.nvm/versions/node/v24.13.0/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/.local/share/node-runtime/current/bin:/usr/local/bin:/usr/bin:/bin"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
 
 MODE=""; CANDIDATE=/home/sk/worktrees/claude-mem-candidate-13.32; VERSION=13.32.1-local.1; QUEUE_WAIT_MIN=25; SKIP_CODEX=0; ALLOW_QUEUE=0
