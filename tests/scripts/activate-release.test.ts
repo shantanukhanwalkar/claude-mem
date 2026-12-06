@@ -168,6 +168,11 @@ describe.skipIf(process.platform !== 'linux')('claude-mem-activate-release', () 
     }
     expect(readFileSync(join(f.claudeRoot, 'scripts/worker-service.cjs'), 'utf8')).toBe('old worker');
     expect(snapshot(f)).toBe(before);
+    // --apply fast-forwards the marketplace clone, so --stage must have fetched the commit into it
+    // without moving its HEAD (2026-12-06: the first live --apply rolled back on a missing object).
+    const market = join(f.home, '.claude/plugins/marketplaces/thedotmack');
+    expect(spawnSync('git', ['-C', market, 'merge-base', '--is-ancestor', 'HEAD', f.commit]).status).toBe(0);
+    expect(sh(market, 'git', 'rev-parse', 'HEAD')).not.toBe(f.commit);
     // A second run reuses the archive instead of staging again.
     expect(f.run('--stage', '--version', NEW, '--commit', f.commit).out).toContain('already staged');
     expect(readdirSync(backups).length).toBe(1);

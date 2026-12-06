@@ -112,9 +112,13 @@ class Release:
                 return p, m
         return None, None
 
-    def has_commit(self):
-        return subprocess.call(['git', '-C', str(self.src), 'cat-file', '-e', self.commit + '^{commit}'],
+    def has_commit(self, repo=None):
+        return subprocess.call(['git', '-C', str(repo or self.src), 'cat-file', '-e', self.commit + '^{commit}'],
                                stderr=subprocess.DEVNULL) == 0
+
+    def can_fast_forward(self, repo):
+        return self.has_commit(repo) and subprocess.call(
+            ['git', '-C', str(repo), 'merge-base', '--is-ancestor', 'HEAD', self.commit], stderr=subprocess.DEVNULL) == 0
 
     # ---- preconditions ------------------------------------------------------
     def check(self, for_apply=False):
@@ -147,6 +151,11 @@ class Release:
                 else 'changed: this script copies node_modules and cannot install new ones')
         else:
             row(False, 'release-version', f'commit {self.commit[:9]} not fetched yet; --stage fetches it', required=for_apply)
+        # --apply fast-forwards both checkouts; each needs the commit in its own object store.
+        for name, repo in (('source-fast-forward', self.src), ('marketplace-fast-forward', self.market)):
+            ok = self.can_fast_forward(repo)
+            row(ok, name, f'HEAD can fast-forward to {self.commit[:9]}' if ok
+                else f'commit {self.commit[:9]} missing or not ahead of HEAD; --stage fetches it', required=for_apply)
         for kind, final in self.new.items():
             row(not final.exists(), f'new-{kind}-root-free', str(final))
         try:
@@ -179,6 +188,10 @@ class Release:
 
     # ---- stage --------------------------------------------------------------
     def stage(self):
+        # Fetch only: no checkout moves here. The marketplace clone has its own object store.
+        for repo in (self.src, self.market):
+            if not self.has_commit(repo):
+                git(repo, 'fetch', '--no-tags', 'origin', 'local/stable')
         archive, _ = self.archive()
         if archive:
             self.verify_stage(archive)
