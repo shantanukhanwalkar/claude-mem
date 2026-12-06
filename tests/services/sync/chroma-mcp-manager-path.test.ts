@@ -158,6 +158,44 @@ describe('ChromaMcpManager child PATH Homebrew coverage (#3271)', () => {
   });
 });
 
+describe('ChromaMcpManager malloc arena cap on Linux (HAR-1320)', () => {
+  const savedArenaMax = process.env.MALLOC_ARENA_MAX;
+
+  beforeEach(() => {
+    delete process.env.MALLOC_ARENA_MAX;
+  });
+
+  afterAll(() => {
+    if (savedArenaMax === undefined) delete process.env.MALLOC_ARENA_MAX;
+    else process.env.MALLOC_ARENA_MAX = savedArenaMax;
+  });
+
+  it('caps glibc malloc arenas for the chroma child on linux', () => {
+    setPlatform('linux');
+    setPath('/usr/bin:/bin');
+
+    expect(getUvxPreflightEnv().MALLOC_ARENA_MAX).toBe('2');
+  });
+
+  it('preserves an explicit MALLOC_ARENA_MAX on linux', () => {
+    setPlatform('linux');
+    setPath('/usr/bin:/bin');
+    process.env.MALLOC_ARENA_MAX = '8';
+
+    expect(getUvxPreflightEnv().MALLOC_ARENA_MAX).toBe('8');
+  });
+
+  it('does not set MALLOC_ARENA_MAX on darwin or win32', () => {
+    setPlatform('darwin');
+    setPath('/usr/bin:/bin');
+    expect(getUvxPreflightEnv().MALLOC_ARENA_MAX).toBeUndefined();
+
+    setPlatform('win32');
+    setPath('C:\\Windows\\System32');
+    expect(getUvxPreflightEnv().MALLOC_ARENA_MAX).toBeUndefined();
+  });
+});
+
 describe('ChromaMcpManager uv link mode on Windows (#4108)', () => {
   const savedLinkMode = process.env.UV_LINK_MODE;
   const savedLinkModeLower = process.env.uv_link_mode;

@@ -119,7 +119,11 @@ afterAll(() => {
 function expectLauncherPrefixBeforeMode(args: string[], mode: 'http' | 'persistent') {
   const fromIdx = args.indexOf('--from');
   expect(fromIdx).toBeGreaterThan(-1);
-  expect(args[fromIdx + 1]).toBe('chroma-mcp==0.2.6');
+  // chroma-mcp 0.2.6 plus the one-line duplicate-check fix (chroma-core/chroma-mcp#85),
+  // pinned by commit so uvx can never resolve the release that scans every id per add.
+  expect(args[fromIdx + 1]).toBe(
+    'git+https://github.com/chroma-core/chroma-mcp@c1383c9f443aaf139a771e76b07f7f2cb1ba3090'
+  );
   expect(args[fromIdx + 2]).toBe('chroma-mcp');
   expect(args[fromIdx + 3]).toBe('--client-type');
   expect(args[fromIdx + 4]).toBe(mode);
