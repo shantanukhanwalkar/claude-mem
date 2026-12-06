@@ -19,6 +19,24 @@ Adopting upstream is an explicit maintenance task:
 5. Install the reviewed build to the marketplace and Claude cache, reinstall Codex from its confirmed local marketplace, and ensure automatic upstream updates remain disabled. Check every installed worker hash and manifest before restart.
 6. Restart through the worker API. Verify the new PID/version/readiness, successful post-deployment observation capture and retrieval, and no new condensation calls. Only then replace the deployment receipt and update HAR-977/provider records.
 
+## Building and activating a local release (HAR-1320, 2026-12-06)
+
+The repository has no root lockfile, so a plain `npm install` resolves whatever is newest and the bundles change with it. The committed bundles of 13.32.1-local.1 and local.2 were built on the dependency set of 2026-10-06 (`@anthropic-ai/claude-agent-sdk` 0.3.291, `posthog-node` 5.55.0). To change only what the source changes:
+
+1. In a worktree of `origin/local/stable`, run `npm install --no-audit --no-fund --before=2026-10-06T12:00:00Z`.
+2. Control first: at the commit in the deployment receipt, `npm run build` must reproduce the committed `plugin/scripts/worker-service.cjs` byte for byte. On 2026-12-06 it did (sha256 `d533fa74…`); an install without `--before` did not (3.60 MB against 3.34 MB).
+3. Set the new version in `package.json`, `.claude-plugin/marketplace.json`, `.grok-plugin/plugin.json` and `openclaw/openclaw.plugin.json`; `npm run build` syncs the other manifests. Commit source, manifests and bundles through a pull request.
+4. Moving to a newer dependency set is its own reviewed change, not a side effect of a release.
+
+Activation uses `ops/local-maintenance/claude-mem-activate-release.py --version V --commit <full SHA of origin/local/stable>`:
+
+- `--check` is read-only and prints every precondition.
+- `--stage` fetches the commit, archives the receipt, settings and registries, and builds both new plugin roots inside `~/.local/state/claude-mem-maintenance/backups/release-V-<time>/`. It does not touch the live installation.
+- `--apply` is the restart window. It refuses unless `PROVIDER-STATE.md` has a heading with the version and the words "restart decision", and unless the queue is idle (`queueDepth` 0, not processing, no parked sessions). It snapshots the database, moves the roots into place, advances the marketplace and source checkouts, stops the old worker through its API and starts the new one. A failure after the first move rolls back and restarts the old worker.
+- `--finalize` runs after the new worker has saved an observation: it checks capture and the Codex hooks, installs the receipt, runs the audit and records the deployment.
+
+`claude-mem-adopt-candidate.sh` remains the record of the 13.32.1-local.1 upstream adoption; its branch and version names are specific to that run.
+
 ## Settings the install must carry
 
 Upstream made the quota guard's per-window thresholds settings (#4396) and ships `CLAUDE_MEM_QUOTA_THRESHOLD_SEVEN_DAY` at `0.93`. The local contract is a 95% weekly reserve, so the host's `~/.claude-mem/settings.json` must set `CLAUDE_MEM_QUOTA_THRESHOLD_SEVEN_DAY=0.95` at install time, as a string or a JSON number. The source no longer overrides the default: it is configuration, read on every guard decision, and a fresh install or a settings reset silently drops back to 93%. Verify with `shouldAbortForQuota` on a 94% weekly reading (it must continue) and check the setting after every deployment, next to the receipt audit.
