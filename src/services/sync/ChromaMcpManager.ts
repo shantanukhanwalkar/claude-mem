@@ -96,22 +96,30 @@ const CHROMA_MUTATION_TOOL_PATTERN = /^chroma_(?:add|create|delete|modify|update
 
 const CHROMA_MCP_PINNED_VERSION = '0.2.6';
 
-// Where uvx installs chroma-mcp from: release 0.2.6 plus one commit, the
-// duplicate-check fix proposed upstream as chroma-core/chroma-mcp#85.
+// Where uvx installs chroma-mcp from: release 0.2.6 plus two commits, kept on
+// the `claude-mem-patches` branch of the shantanukhanwalkar/chroma-mcp fork.
 //
-// The released chroma_add_documents runs `collection.get(include=[])["ids"]`
-// before every add, so each add reads every id in the collection. On a
-// 786k-document store that was 4.35 TB read and 20 CPU-hours in 16.5 days,
-// and the 60-120 MB id lists left the sidecar holding 5.1 GB against 1.7 GB
-// for a fresh process (HAR-1320). The fix looks up only the incoming ids and
-// returns the same results and error text.
+// 1. Duplicate-check fix, proposed upstream as chroma-core/chroma-mcp#85. The
+//    released chroma_add_documents runs `collection.get(include=[])["ids"]`
+//    before every add, so each add reads every id in the collection. On a
+//    786k-document store that was 4.35 TB read and 20 CPU-hours in 16.5 days,
+//    and the 60-120 MB id lists left the sidecar holding 5.1 GB against 1.7 GB
+//    for a fresh process (HAR-1320). The fix looks up only the incoming ids
+//    and returns the same results and error text.
+// 2. Model reuse. chromadb up to 1.5.9 builds a new ONNX model inside every
+//    DefaultEmbeddingFunction call (chroma-core/chroma#6941), so each add and
+//    each query reloaded the tokenizer and the ONNX session. The patch keeps
+//    one model for the life of the process: a one-text embedding went from
+//    186 ms to 25 ms and the vectors are bit-identical. It does nothing once
+//    chromadb caches the model itself.
 //
-// Pinned by full commit SHA: the package version is still 0.2.6 and the only
-// source difference from the v0.2.6 tag is that one statement in server.py.
+// Pinned by full commit SHA: the package version is still 0.2.6, and the only
+// source differences from the v0.2.6 tag are those two changes in server.py.
 // The upstream repository has had no commit since 2025-09; return to a
-// `chroma-mcp==<version>` spec once a release contains the fix.
-const CHROMA_MCP_SOURCE_COMMIT = 'c1383c9f443aaf139a771e76b07f7f2cb1ba3090';
-const CHROMA_MCP_FROM_SPEC = `git+https://github.com/chroma-core/chroma-mcp@${CHROMA_MCP_SOURCE_COMMIT}`;
+// `chroma-mcp==<version>` spec once a release contains both fixes, or the
+// first one plus a chromadb pin that contains the second.
+const CHROMA_MCP_SOURCE_COMMIT = '058062cd52f9ca9c97418fc1177ba9244f358cbe';
+const CHROMA_MCP_FROM_SPEC = `git+https://github.com/shantanukhanwalkar/chroma-mcp@${CHROMA_MCP_SOURCE_COMMIT}`;
 
 // Override transitive dep resolutions for chroma-mcp 0.2.6 (issue #2371).
 //
