@@ -96,6 +96,23 @@ const CHROMA_MUTATION_TOOL_PATTERN = /^chroma_(?:add|create|delete|modify|update
 
 const CHROMA_MCP_PINNED_VERSION = '0.2.6';
 
+// Where uvx installs chroma-mcp from: release 0.2.6 plus one commit, the
+// duplicate-check fix proposed upstream as chroma-core/chroma-mcp#85.
+//
+// The released chroma_add_documents runs `collection.get(include=[])["ids"]`
+// before every add, so each add reads every id in the collection. On a
+// 786k-document store that was 4.35 TB read and 20 CPU-hours in 16.5 days,
+// and the 60-120 MB id lists left the sidecar holding 5.1 GB against 1.7 GB
+// for a fresh process (HAR-1320). The fix looks up only the incoming ids and
+// returns the same results and error text.
+//
+// Pinned by full commit SHA: the package version is still 0.2.6 and the only
+// source difference from the v0.2.6 tag is that one statement in server.py.
+// The upstream repository has had no commit since 2025-09; return to a
+// `chroma-mcp==<version>` spec once a release contains the fix.
+const CHROMA_MCP_SOURCE_COMMIT = 'c1383c9f443aaf139a771e76b07f7f2cb1ba3090';
+const CHROMA_MCP_FROM_SPEC = `git+https://github.com/chroma-core/chroma-mcp@${CHROMA_MCP_SOURCE_COMMIT}`;
+
 // Override transitive dep resolutions for chroma-mcp 0.2.6 (issue #2371).
 //
 // Why onnxruntime>=1.20: the shipped all-MiniLM-L6-v2 model has pytorch-2.0
@@ -937,7 +954,7 @@ export class ChromaMcpManager {
     return [
       '--python', pythonVersion,
       ...depOverrideFlags,
-      '--from', `chroma-mcp==${CHROMA_MCP_PINNED_VERSION}`,
+      '--from', CHROMA_MCP_FROM_SPEC,
       'chroma-mcp',
     ];
   }
@@ -2140,6 +2157,14 @@ export class ChromaMcpManager {
         && !Object.keys(baseEnv).some(key => key.toLowerCase() === 'uv_link_mode')) {
       baseEnv.UV_LINK_MODE = 'copy';
     }
+
+    // Cap glibc malloc arenas for the sidecar (HAR-1320). chroma-mcp runs 32
+    // tokio workers plus the embedder's threads, and glibc gives each thread
+    // its own arena; a large allocation leaves a 64 MB heap behind in every
+    // arena it lands in. Measured on a store copy: no change in query latency
+    // (p50 330 ms either way). Only a default: an explicit value still wins.
+    // glibc-only, so it is not set where the allocator would ignore it.
+    if (process.platform === 'linux' && !baseEnv.MALLOC_ARENA_MAX) baseEnv.MALLOC_ARENA_MAX = '2';
 
     // Disable Chroma's anonymous telemetry — it issues background HTTP from
     // the embedding subprocess on every collection touch.
