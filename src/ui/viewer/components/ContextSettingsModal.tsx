@@ -389,7 +389,7 @@ export function ContextSettingsModal({
                 </FormField>
               )}
 
-              {formState.CLAUDE_MEM_PROVIDER === 'codex' && (
+              {(formState.CLAUDE_MEM_PROVIDER === 'codex' || formState.CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER === 'codex') && (
                 <FormField
                   label="Codex Model"
                   tooltip="Optional model available through your Codex subscription; leave empty for the Codex default. Run codex login before starting the worker."
@@ -584,6 +584,7 @@ export function ContextSettingsModal({
                 >
                   <option value="">Off (wait for the cooldown)</option>
                   <option value="claude">Claude (uses your Claude account)</option>
+                  <option value="codex">Codex (uses your ChatGPT subscription)</option>
                   <option value="gemini">Gemini (uses API key)</option>
                   <option value="openrouter">OpenRouter / claude-mem observer</option>
                   <option value="openai-compatible">OpenAI-compatible endpoint</option>
