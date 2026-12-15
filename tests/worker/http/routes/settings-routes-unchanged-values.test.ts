@@ -47,7 +47,7 @@ describe('a viewer save is judged on what it changes', () => {
   });
 
   for (const [key, value] of [
-    ['CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER', 'codex'],
+    ['CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER', 'unsupported-provider'],
     ['CLAUDE_MEM_OPENROUTER_REASONING_EFFORT', 'xhigh'],
     ['CLAUDE_MEM_OPENROUTER_BASE_URL', 'api.deepseek.com/v1'],
   ] as const) {
@@ -70,7 +70,7 @@ describe('a viewer save is judged on what it changes', () => {
     const routes = handlers();
     const shown = call(routes['GET /api/settings']).payload;
 
-    const saved = call(routes['POST /api/settings'], { ...shown, CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'codex' });
+    const saved = call(routes['POST /api/settings'], { ...shown, CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'unsupported-provider' });
 
     expect(saved.status()).toBe(400);
     expect(String(saved.payload.error)).toContain('CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER');
