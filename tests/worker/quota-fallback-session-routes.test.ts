@@ -70,6 +70,7 @@ function hang(): Promise<void> {
 }
 
 interface FakeAgents {
+  codex?: (session: ActiveSession) => Promise<void>;
   claude: (session: ActiveSession) => Promise<void>;
   gemini: (session: ActiveSession) => Promise<void>;
 }
@@ -100,6 +101,7 @@ function buildRoutes(session: ActiveSession, agents: FakeAgents) {
     {} as any,
     {} as any,
     { finalizeSession: async () => { finalizeCalls += 1; } } as any,
+    agents.codex ? { startSession: agents.codex } as any : undefined,
   );
   return { routes, stats: () => ({ finalizeCalls, active }) };
 }
@@ -210,6 +212,24 @@ describe('quota fallback in SessionRoutes', () => {
     const cooldown = getQuotaCooldown('claude');
     expect(cooldown?.cause ?? cooldown?.window).toBe(hold);
     await expectNoResume(routes);
+  });
+
+  it('sweeps a weekly Claude pause onto Codex without a new hook', async () => {
+    pin({ CLAUDE_MEM_PROVIDER: 'claude', CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'codex' });
+    const session = makeSession();
+    const starts: string[] = [];
+    const { routes, stats } = buildRoutes(session, {
+      claude: async s => { starts.push('claude'); s.abortReason = 'quota:seven_day'; },
+      gemini: hang,
+      codex: async () => { starts.push('codex'); await hang(); },
+    });
+    await routes.ensureGeneratorRunning(session.sessionDbId, 'observation');
+    await session.generatorPromise;
+    await nextTick();
+    expect(session.pausedReason).toBe('quota');
+    expect(await sweep(routes)).toBe(1);
+    expect(starts).toEqual(['claude', 'codex']);
+    expect(stats().finalizeCalls).toBe(0);
   });
 
   it('resumes work paused by a quota exit onto the fallback on the next sweep, with no further hook event', async () => {

@@ -1,3 +1,4 @@
+import { clearDependencyStatus, recordCodexCliSetupRequired } from '../../src/shared/dependency-health.js';
 
 import { describe, it, expect, beforeEach, afterEach, afterAll, setSystemTime, spyOn } from 'bun:test';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
@@ -453,6 +454,27 @@ describe('provider-dispatch', () => {
         expect(getSelectedProvider()).toBe(provider);
       }
       expect(quotaFallbackLines()).toEqual([]);
+    });
+
+    it('uses Codex only during a Claude quota hold and respects Codex gates', () => {
+      Object.assign(process.env, { CLAUDE_MEM_PROVIDER: 'claude', CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'codex' });
+      expect(getSelectedProvider()).toBe('claude');
+      recordQuotaExhausted('claude', 'Weekly limit reached');
+      expect(selectProviderForGenerator()).toEqual({ provider: 'codex', gatewayProbeClaimId: null, fallbackFrom: 'claude' });
+      try {
+        recordCodexCliSetupRequired('Login required');
+        expect(getSelectedProvider()).toBe('claude');
+      } finally {
+        clearDependencyStatus('codex_cli');
+      }
+      expect(getSelectedProvider()).toBe('codex');
+      recordQuotaExhausted('codex', 'Allowance spent');
+      expect(getSelectedProvider()).toBe('claude');
+      clearQuotaCooldown('codex');
+      clearQuotaCooldown('claude');
+      expect(selectProviderForGenerator().provider).toBe('claude');
+      recordAuthCooldown('claude', 'Login expired');
+      expect(getSelectedProvider()).toBe('claude');
     });
 
     it('routes a holding primary to the fallback, naming what it stands in for', () => {

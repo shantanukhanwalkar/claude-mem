@@ -68,6 +68,11 @@ describe('SettingsRoutes — quota fallback keys', () => {
     expect(persisted.CLAUDE_MEM_QUOTA_FALLBACK_MODEL).toBe('claude-haiku-4-5-20251001');
   });
 
+  it('saves Codex as a quota fallback', () => {
+    post(handler, { CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'codex' });
+    expect(JSON.parse(readFileSync(settingsPath, 'utf-8')).CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER).toBe('codex');
+  });
+
   it('turns the fallback off with an empty value', () => {
     post(handler, { CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: 'claude' });
     const { jsonSpy } = post(handler, { CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: '' });
@@ -81,7 +86,7 @@ describe('SettingsRoutes — quota fallback keys', () => {
     expect(statusSpy).toHaveBeenCalledWith(400);
     expect(jsonSpy).toHaveBeenCalledWith({
       success: false,
-      error: 'CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER must be empty (off), "claude", "gemini", "openrouter", or "openai-compatible"',
+      error: 'CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER must be empty (off), "claude", "gemini", "openrouter", "codex", or "openai-compatible"',
     });
     expect(readFileSync(settingsPath, 'utf-8')).toBe(before);
   });

@@ -360,9 +360,9 @@ export class SettingsRoutes extends BaseRouteHandler {
     // Empty is valid: it turns the fallback off.
     if (settings.CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER) {
       // The names provider-dispatch's QUOTA_FALLBACK_PROVIDERS accepts.
-      const validFallbacks = ['claude', 'gemini', 'openrouter', 'openai-compatible'];
+      const validFallbacks = ['claude', 'gemini', 'openrouter', 'codex', 'openai-compatible'];
       if (!validFallbacks.includes(settings.CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER)) {
-        return { valid: false, error: 'CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER must be empty (off), "claude", "gemini", "openrouter", or "openai-compatible"' };
+        return { valid: false, error: 'CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER must be empty (off), "claude", "gemini", "openrouter", "codex", or "openai-compatible"' };
       }
     }
 

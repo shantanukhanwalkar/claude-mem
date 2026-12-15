@@ -1,7 +1,7 @@
 # Codex Subscription Provider
 
 Use an existing ChatGPT subscription through a locally installed Codex CLI.
-No OpenAI API key is used, and failures do not fall back to another provider.
+No OpenAI API key is used, and quota fallback is off by default.
 
 1. Install Codex CLI and run `codex login` as the user running claude-mem.
 2. Run `npx claude-mem install --provider codex` (optionally add `--model gpt-6-luna`), or select Codex in the viewer, or set `CLAUDE_MEM_PROVIDER` to `codex` in `settings.json`.
@@ -11,6 +11,26 @@ If `--model` is omitted, the installer keeps any saved Codex model. On a first
 install the model setting is empty, so Codex chooses its default. To return to
 that default after choosing a model, clear the Codex Model field in the viewer
 or set `CLAUDE_MEM_CODEX_MODEL` to an empty string in `settings.json`.
+
+### Use Codex when Claude reaches its quota
+
+Merge these settings into the worker's settings.json, keeping your Claude model.
+
+```json
+{
+  "CLAUDE_MEM_PROVIDER": "claude",
+  "CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER": "codex",
+  "CLAUDE_MEM_CODEX_MODEL": "gpt-6.2-sol",
+  "CLAUDE_MEM_CODEX_REASONING_EFFORT": "medium"
+}
+```
+
+During a Claude quota hold, new generators and the periodic resume sweep can
+send buffered work to your ChatGPT subscription. Claude authentication failures
+do not trigger this switch. If Codex is also held, work waits. Once Claude is
+eligible for a probe, new dispatches try Claude again. Existing Codex generators
+may finish their sessions. Set the fallback provider to an empty string to
+disable future switches. Choose a model and effort available on your account.
 
 Optional settings:
 
