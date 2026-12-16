@@ -33,6 +33,11 @@ import { scrubErrorMessage } from '../../shared/observer-health.js';
 import { isGeminiAvailable, isGeminiSelected } from './GeminiProvider.js';
 import { isOpenRouterAvailable, isOpenRouterSelected } from './OpenRouterProvider.js';
 import { isOpenAICompatAvailable, isOpenAICompatSelected } from './OpenAICompatProvider.js';
+import {
+  CODEX_CLI_SETUP_RECHECK_COOLDOWN_MS,
+  getDependencyStatus,
+  isDependencyStatusInCooldown,
+} from '../../shared/dependency-health.js';
 import { isCodexSelected } from './CodexProvider.js';
 import { isClassified, type ClassifiedProviderError } from './provider-errors.js';
 import { canClaudeServeAsFallback } from '../../shared/claude-fallback-readiness.js';
@@ -101,7 +106,7 @@ export interface ProviderSelection {
 }
 
 /** What CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER may name. */
-export const QUOTA_FALLBACK_PROVIDERS = ['claude', 'gemini', 'openrouter', 'openai-compatible'] as const;
+export const QUOTA_FALLBACK_PROVIDERS = ['claude', 'gemini', 'openrouter', 'codex', 'openai-compatible'] as const;
 export type QuotaFallbackProvider = typeof QUOTA_FALLBACK_PROVIDERS[number];
 
 /** The CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER value that turns the fallback off. */
@@ -144,11 +149,16 @@ function gatewayFallbackState(): 'not-refusing' | 'refusing' | 'probe' {
  * its trial-expiry window; after it, it is available for the single re-probe,
  * which `selectWithQuotaFallback` claims before sending.
  */
-function isFallbackAvailable(provider: QuotaFallbackProvider): boolean {
+function isFallbackAvailable(provider: QuotaFallbackProvider, nowMs: number): boolean {
   switch (provider) {
     case 'gemini': return isGeminiAvailable();
     case 'openai-compatible': return isOpenAICompatAvailable();
     case 'claude': return canClaudeServeAsFallback();
+    case 'codex': {
+      // Let the subscription client check login on first use and after the setup hold.
+      const status = getDependencyStatus('codex_cli');
+      return !status || !isDependencyStatusInCooldown(status, CODEX_CLI_SETUP_RECHECK_COOLDOWN_MS, nowMs);
+    }
     case 'openrouter': return isOpenRouterAvailable() && gatewayFallbackState() !== 'refusing';
   }
 }
@@ -208,7 +218,7 @@ export function quotaFallbackTarget(
 ): QuotaFallbackProvider | null {
   const fallback = readQuotaFallbackProvider();
   if (fallback === null || fallback === primary) return null;
-  if (!isFallbackAvailable(fallback)) return null;
+  if (!isFallbackAvailable(fallback, nowMs)) return null;
   if (isQuotaCooldownHolding(fallback, nowMs)) return null;
   return fallback;
 }
